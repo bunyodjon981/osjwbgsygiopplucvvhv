@@ -1,0 +1,6 @@
+{
+  "name": "Боррасон",
+  "description": "Боррасон — tezkor taom, mahsulot va dorixona yetkazib berish xizmati",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

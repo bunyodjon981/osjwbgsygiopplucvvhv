@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile and delivery preferences. Clients cannot set roles or admin flags.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User full name." },
+        "email": { "type": "string", "description": "User verified email address." },
+        "phone": { "type": "string", "description": "Uzbekistan phone number (+998...)." },
+        "addressLabel": { "type": "string", "description": "Selected address short label (e.g., Uy, Ishxona)." },
+        "addressStreet": { "type": "string", "description": "Full delivery street address." },
+        "addressLat": { "type": "number", "description": "Optional selected address latitude." },
+        "addressLon": { "type": "number", "description": "Optional selected address longitude." },
+        "languageCode": { "type": "string", "description": "Optional preferred UI language code." },
+        "favoriteIds": { "type": "array", "description": "Optional list of favorited restaurant IDs." },
+        "onboardingComplete": { "type": "boolean", "description": "Whether location & phone/OTP onboarding is completed." },
+        "notificationsEnabled": { "type": "boolean", "description": "In-app notification preference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "onboardingComplete", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Primary admin Google account config. Claimed once by first verified Google account in Admin Panel; updatable by admins in Settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Primary admin Auth UID (empty until new email signs in)." },
+        "email": { "type": "string", "description": "Lowercase primary admin Google email." },
+        "displayName": { "type": "string", "description": "Primary admin display name." },
+        "claimedAt": { "type": "string", "format": "date-time", "description": "Immutable first-claim timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp." }
+      },
+      "required": ["uid", "email", "displayName", "claimedAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Permanent admin account record managed by admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Admin Auth UID matching document ID." },
+        "email": { "type": "string", "description": "Admin lowercase email." },
+        "displayName": { "type": "string", "description": "Admin display name." },
+        "isPrimary": { "type": "boolean", "description": "Whether this account is the primary admin." },
+        "addedAt": { "type": "string", "format": "date-time", "description": "When admin access was granted." }
+      },
+      "required": ["uid", "email", "displayName", "isPrimary", "addedAt"]
+    },
+    "Restaurant": {
+      "title": "Restaurant",
+      "description": "Restaurant listing managed from the Admin Panel and displayed live on Home.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Restaurant display name." },
+        "cuisine": { "type": "string", "description": "Cuisine summary subtitle." },
+        "categoryIds": { "type": "array", "description": "Food category IDs (max 10)." },
+        "rating": { "type": "number", "description": "Average rating between 0 and 5." },
+        "reviewCount": { "type": "integer", "description": "Total review count." },
+        "etaMin": { "type": "integer", "description": "Minimum delivery minutes." },
+        "etaMax": { "type": "integer", "description": "Maximum delivery minutes." },
+        "distanceKm": { "type": "string", "description": "Distance text." },
+        "deliveryFee": { "type": "integer", "description": "Delivery fee in UZS." },
+        "freeDeliveryFrom": { "type": "integer", "description": "Threshold for free delivery." },
+        "minOrder": { "type": "integer", "description": "Minimum order amount." },
+        "discountPercent": { "type": "integer", "description": "Optional discount percent (0-90)." },
+        "promoBadgeAmount": { "type": "string", "description": "Optional badge label." },
+        "promoBadgeCode": { "type": "string", "description": "Optional linked promo code." },
+        "promoText": { "type": "string", "description": "Optional promo subtitle." },
+        "open247": { "type": "boolean", "description": "Whether open 24/7." },
+        "hasPickup": { "type": "boolean", "description": "Whether pickup is supported." },
+        "ultima": { "type": "boolean", "description": "Whether featured as Ultima." },
+        "address": { "type": "string", "description": "Restaurant street address." },
+        "workingHours": { "type": "string", "description": "Working hours text." },
+        "imageKey": { "type": "string", "description": "Image URL or empty string." },
+        "badgeText": { "type": "string", "description": "Optional highlight badge." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "cuisine", "categoryIds", "rating", "reviewCount", "etaMin", "etaMax", "distanceKm", "deliveryFee", "freeDeliveryFrom", "minOrder", "open247", "hasPickup", "ultima", "address", "workingHours", "imageKey", "createdAt", "updatedAt"]
+    },
+    "Dish": {
+      "title": "Dish",
+      "description": "Menu item belonging to a restaurant, managed in the Admin Panel.",
+      "type": "object",
+      "properties": {
+        "restaurantId": { "type": "string", "description": "Parent restaurant document ID." },
+        "category": { "type": "string", "description": "Menu section name." },
+        "name": { "type": "string", "description": "Dish title." },
+        "description": { "type": "string", "description": "Dish ingredients/description." },
+        "price": { "type": "integer", "description": "Price in UZS." },
+        "oldPrice": { "type": "integer", "description": "Optional original price before discount." },
+        "weight": { "type": "string", "description": "Portion weight." },
+        "calories": { "type": "string", "description": "Calories text." },
+        "imageKey": { "type": "string", "description": "Image URL or empty string." },
+        "popular": { "type": "boolean", "description": "Featured popular dish." },
+        "likePercent": { "type": "integer", "description": "Positive rating percentage." },
+        "likeCount": { "type": "integer", "description": "Total likes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["restaurantId", "category", "name", "description", "price", "weight", "calories", "imageKey", "popular", "likePercent", "likeCount", "createdAt", "updatedAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Promotional discount code created and managed by admins.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Uppercase promo code string." },
+        "title": { "type": "string", "description": "Headline discount description." },
+        "description": { "type": "string", "description": "Terms and conditions." },
+        "discountType": { "type": "string", "enum": ["PERCENT", "FIXED", "FREE_DELIVERY"], "description": "Type of discount." },
+        "discountValue": { "type": "integer", "description": "Percentage or fixed UZS amount." },
+        "minOrder": { "type": "integer", "description": "Minimum subtotal in UZS." },
+        "active": { "type": "boolean", "description": "Whether code is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["code", "title", "description", "discountType", "discountValue", "minOrder", "active", "createdAt", "updatedAt"]
+    },
+    "BroadcastNotification": {
+      "title": "BroadcastNotification",
+      "description": "In-app push notification sent by admins and delivered live to customers.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Notification title." },
+        "body": { "type": "string", "description": "Notification message body." },
+        "promoCode": { "type": "string", "description": "Optional attached promo code." },
+        "targetSegment": { "type": "string", "enum": ["ALL", "ACTIVE"], "description": "Target audience." },
+        "createdBy": { "type": "string", "description": "Admin UID who sent it." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "body", "targetSegment", "createdBy", "createdAt"]
+    },
+    "CustomerOrder": {
+      "title": "CustomerOrder",
+      "description": "Customer order tracked live by both the user and Admin Panel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Customer Auth UID." },
+        "userName": { "type": "string", "description": "Customer display name." },
+        "userPhone": { "type": "string", "description": "Customer phone number." },
+        "restaurantId": { "type": "string", "description": "Ordered restaurant ID." },
+        "restaurantName": { "type": "string", "description": "Ordered restaurant name." },
+        "imageKey": { "type": "string", "description": "Restaurant image key." },
+        "itemsSummary": { "type": "string", "description": "Summary of ordered items." },
+        "itemsCount": { "type": "integer", "description": "Total item count." },
+        "totalAmount": { "type": "integer", "description": "Grand total in UZS." },
+        "addressLabel": { "type": "string", "description": "Delivery or pickup address." },
+        "paymentLabel": { "type": "string", "description": "Payment method label." },
+        "stage": { "type": "string", "enum": ["CONFIRMED", "PREPARING", "COURIER_ON_WAY", "ARRIVING", "DELIVERED"], "description": "Order fulfillment stage." },
+        "userRating": { "type": "integer", "description": "Rating given after delivery (0-5)." },
+        "active": { "type": "boolean", "description": "True until delivered." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "userName", "userPhone", "restaurantId", "restaurantName", "imageKey", "itemsSummary", "itemsCount", "totalAmount", "addressLabel", "paymentLabel", "stage", "userRating", "active", "createdAt", "updatedAt"]
+    },
+    "BotConfig": {
+      "title": "BotConfig",
+      "description": "Admin-only Telegram bot configuration stored securely in Firestore.",
+      "type": "object",
+      "properties": {
+        "botToken": { "type": "string", "description": "Telegram bot token (admin-only access)." },
+        "botUsername": { "type": "string", "description": "Resolved Telegram bot username." },
+        "enabled": { "type": "boolean", "description": "Whether Telegram bot verification is enabled." },
+        "updatedBy": { "type": "string", "description": "Admin UID who updated the configuration." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["botToken", "botUsername", "enabled", "updatedBy", "updatedAt"]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Public delivery settings, zones, and restaurant open/closed flags synced across all devices (no secrets).",
+      "type": "object",
+      "properties": {
+        "zonesJson": { "type": "string", "description": "Serialized JSON array of enabled/disabled world delivery zones." },
+        "closedVendorIds": { "type": "array", "description": "IDs of restaurants temporarily closed by admin." },
+        "maintenanceMode": { "type": "boolean", "description": "Whether maintenance banner is enabled." },
+        "autoAcceptOrders": { "type": "boolean", "description": "Whether orders auto-accept." },
+        "deliveryFee": { "type": "integer", "description": "Default delivery fee in UZS." },
+        "freeDeliveryFrom": { "type": "integer", "description": "Default free delivery threshold in UZS." },
+        "maxRadiusKm": { "type": "integer", "description": "Default max delivery radius in km." },
+        "supportPhone": { "type": "string", "description": "Customer support phone number." },
+        "updatedBy": { "type": "string", "description": "Admin UID who updated the config." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["zonesJson", "closedVendorIds", "maintenanceMode", "autoAcceptOrders", "deliveryFee", "freeDeliveryFrom", "maxRadiusKm", "supportPhone", "updatedBy", "updatedAt"]
+    },
+    "TelegramCoordinator": {
+      "title": "TelegramCoordinator",
+      "description": "Single leader lease and persistent Telegram update offset so multiple devices never conflict on getUpdates.",
+      "type": "object",
+      "properties": {
+        "leaseOwnerId": { "type": "string", "description": "Auth UID holding the active lease." },
+        "leaseExpiresAtMs": { "type": "integer", "description": "Epoch ms when the lease expires (0 when released)." },
+        "lastOffset": { "type": "integer", "description": "Monotonic highest confirmed Telegram update_id + 1." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()." }
+      },
+      "required": ["leaseOwnerId", "leaseExpiresAtMs", "lastOffset", "updatedAt"]
+    },
+    "TelegramVerifySession": {
+      "title": "TelegramVerifySession",
+      "description": "Short-lived Telegram phone verification session storing only SHA-256 phoneHash (no raw phone PII).",
+      "type": "object",
+      "properties": {
+        "sessionCode": { "type": "string", "description": "Random br_... code matching doc ID." },
+        "userId": { "type": "string", "description": "Auth UID that started the session." },
+        "phoneHash": { "type": "string", "description": "64-char SHA-256 hex digest of normalized phone digits." },
+        "language": { "type": "string", "description": "Preferred bot message language code." },
+        "status": { "type": "string", "enum": ["waiting", "started", "mismatch", "verified", "expired", "cancelled"] },
+        "botStarted": { "type": "boolean" },
+        "boundChatId": { "type": "integer" },
+        "telegramUserName": { "type": "string" },
+        "mismatchWarning": { "type": "string" },
+        "expiresAtMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionCode", "userId", "phoneHash", "language", "status", "botStarted", "boundChatId", "telegramUserName", "mismatchWarning", "expiresAtMs", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile isolated to owner or admin."
+    },
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Primary admin account config (doc ID: primary)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Permanent admin UID allowlist managed by admins."
+    },
+    "/restaurants/{restaurantId}": {
+      "schema": { "$ref": "#/entities/Restaurant" },
+      "description": "Restaurant catalog readable by signed-in users, writable by admins."
+    },
+    "/restaurants/{restaurantId}/dishes/{dishId}": {
+      "schema": { "$ref": "#/entities/Dish" },
+      "description": "Dishes under each restaurant readable by signed-in users, writable by admins."
+    },
+    "/promos/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Promo codes readable by signed-in users, writable by admins."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/BroadcastNotification" },
+      "description": "Admin-sent in-app notifications readable by signed-in users, writable by admins."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CustomerOrder" },
+      "description": "Orders isolated to owning user or admin."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BotConfig" },
+      "description": "Admin-only application configuration (including Telegram bot token)."
+    },
+    "/store_config/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Non-secret delivery zones and store settings readable by signed-in users, writable by admins."
+    },
+    "/telegram_verify/{docId}": {
+      "schema": { "$ref": "#/entities/TelegramCoordinator" },
+      "description": "Leader lease and monotonic getUpdates offset (doc ID: coordinator)."
+    },
+    "/telegram_verify_sessions/{sessionCode}": {
+      "schema": { "$ref": "#/entities/TelegramVerifySession" },
+      "description": "Short-lived phone verification sessions using SHA-256 phoneHash."
+    }
+  }
+}

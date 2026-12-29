@@ -1,0 +1,47 @@
+<resources>
+    <string name="app_name">Боррасон</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Bosh sahifa</string>
+    <string name="nav_search">Qidiruv</string>
+    <string name="nav_orders">Buyurtmalar</string>
+    <string name="nav_profile">Profil</string>
+
+    <!-- Home -->
+    <string name="delivery_to">Yetkazish manzili</string>
+    <string name="search_hint">Taom yoki restoran qidirish...</string>
+    <string name="tab_all">Hammasi</string>
+    <string name="tab_restaurants">Restoranlar</string>
+    <string name="section_restaurants">Sizga yaqin restoranlar</string>
+    <string name="section_all">Barcha takliflar</string>
+    <string name="free_delivery">Bepul</string>
+    <string name="cart_open">Savatcha</string>
+    <string name="empty_results_title">Hech narsa topilmadi</string>
+    <string name="empty_results_subtitle">Boshqa kalit so\'z yoki filtrni sinab ko\'ring</string>
+
+    <!-- Restaurant -->
+    <string name="add_to_cart">Qo\'shish</string>
+    <string name="popular_badge">Mashhur</string>
+    <string name="clear_cart">Savatchani tozalash</string>
+
+    <!-- Cart & Checkout -->
+    <string name="cart_title">Savatcha</string>
+    <string name="checkout_title">Buyurtmani rasmiylashtirish</string>
+    <string name="place_order">Buyurtma berish</string>
+    <string name="confirm_order">To\'lash va buyurtma berish</string>
+    <string name="promo_hint">Promokod (masalan: TEZ10)</string>
+    <string name="apply">Qo\'llash</string>
+
+    <!-- Tracking -->
+    <string name="tracking_title">Buyurtma holati</string>
+    <string name="next_stage_demo">Keyingi bosqich</string>
+    <string name="courier_call">Qo\'ng\'iroq</string>
+    <string name="courier_chat">Xabar</string>
+
+    <!-- Orders & Profile -->
+    <string name="orders_title">Buyurtmalarim</string>
+    <string name="reorder">Qayta buyurtma</string>
+    <string name="profile_title">Profil</string>
+    <string name="favorites_title">Sevimlilar</string>
+    <string name="addresses_title">Manzillarim</string>
+</resources>

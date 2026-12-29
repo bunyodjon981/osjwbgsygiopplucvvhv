@@ -1,0 +1,518 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email is string &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdminEmail() {
+      return hasVerifiedEmail() &&
+             exists(/databases/$(database)/documents/admin_config/primary) &&
+             get(/databases/$(database)/documents/admin_config/primary).data.email == request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        isPrimaryAdminEmail() ||
+        (hasVerifiedEmail() && request.auth.token.email.lower() == 'bunyodjon888umaraliyev@gmail.com')
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalInt(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalStringList(data, key, maxSize) {
+      return !(key in data) || data[key] == null || (data[key] is list && data[key].size() <= maxSize && (data[key].size() == 0 || data[key][0] is string));
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 200 &&
+             isOptionalString(data, 'phone', 30) &&
+             isOptionalString(data, 'addressLabel', 60) &&
+             isOptionalString(data, 'addressStreet', 200) &&
+             isOptionalNumber(data, 'addressLat', -90, 90) &&
+             isOptionalNumber(data, 'addressLon', -180, 180) &&
+             isOptionalString(data, 'languageCode', 10) &&
+             isOptionalStringList(data, 'favoriteIds', 200) &&
+             data.onboardingComplete is bool &&
+             data.notificationsEnabled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRestaurant(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.cuisine is string && data.cuisine.size() >= 1 && data.cuisine.size() <= 140 &&
+             data.categoryIds is list && data.categoryIds.size() <= 10 &&
+             (data.categoryIds.size() == 0 || data.categoryIds[0] is string) &&
+             (data.rating is number) && data.rating >= 0 && data.rating <= 5 &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 1000000 &&
+             data.etaMin is int && data.etaMin >= 1 && data.etaMin <= 240 &&
+             data.etaMax is int && data.etaMax >= data.etaMin && data.etaMax <= 300 &&
+             data.distanceKm is string && data.distanceKm.size() <= 30 &&
+             data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 500000 &&
+             data.freeDeliveryFrom is int && data.freeDeliveryFrom >= 0 && data.freeDeliveryFrom <= 5000000 &&
+             data.minOrder is int && data.minOrder >= 0 && data.minOrder <= 5000000 &&
+             isOptionalInt(data, 'discountPercent', 0, 90) &&
+             isOptionalString(data, 'promoBadgeAmount', 40) &&
+             isOptionalString(data, 'promoBadgeCode', 30) &&
+             isOptionalString(data, 'promoText', 140) &&
+             isOptionalString(data, 'badgeText', 40) &&
+             data.open247 is bool &&
+             data.hasPickup is bool &&
+             data.ultima is bool &&
+             data.address is string && data.address.size() <= 200 &&
+             data.workingHours is string && data.workingHours.size() <= 60 &&
+             data.imageKey is string && data.imageKey.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDish(data) {
+      return data.restaurantId is string && data.restaurantId.size() >= 1 && data.restaurantId.size() <= 128 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.price is int && data.price >= 0 && data.price <= 50000000 &&
+             isOptionalInt(data, 'oldPrice', 0, 50000000) &&
+             data.weight is string && data.weight.size() <= 40 &&
+             data.calories is string && data.calories.size() <= 40 &&
+             data.imageKey is string && data.imageKey.size() <= 500 &&
+             (!('imageUrls' in data) || (data.imageUrls is list && data.imageUrls.size() <= 6)) &&
+             data.popular is bool &&
+             data.likePercent is int && data.likePercent >= 0 && data.likePercent <= 100 &&
+             data.likeCount is int && data.likeCount >= 0 && data.likeCount <= 10000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPromoCode(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 30 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() <= 240 &&
+             data.discountType in ['PERCENT', 'FIXED', 'FREE_DELIVERY'] &&
+             data.discountValue is int && data.discountValue >= 0 && data.discountValue <= 5000000 &&
+             data.minOrder is int && data.minOrder >= 0 && data.minOrder <= 10000000 &&
+             data.active is bool &&
+             (!('showPopup' in data) || data.showPopup is bool) &&
+             isOptionalString(data, 'imageUrl', 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBroadcastNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             isOptionalString(data, 'promoCode', 30) &&
+             data.targetSegment in ['ALL', 'ACTIVE'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+             data.userPhone is string && data.userPhone.size() <= 30 &&
+             data.restaurantId is string && data.restaurantId.size() >= 1 && data.restaurantId.size() <= 128 &&
+             data.restaurantName is string && data.restaurantName.size() >= 1 && data.restaurantName.size() <= 100 &&
+             data.imageKey is string && data.imageKey.size() <= 500 &&
+             data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 800 &&
+             data.itemsCount is int && data.itemsCount >= 1 && data.itemsCount <= 500 &&
+             data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 100000000 &&
+             data.addressLabel is string && data.addressLabel.size() >= 1 && data.addressLabel.size() <= 240 &&
+             data.paymentLabel is string && data.paymentLabel.size() >= 1 && data.paymentLabel.size() <= 60 &&
+             data.stage in ['CONFIRMED', 'PREPARING', 'COURIER_ON_WAY', 'ARRIVING', 'DELIVERED'] &&
+             data.userRating is int && data.userRating >= 0 && data.userRating <= 5 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBotConfig(data) {
+      return data.botToken is string && data.botToken.size() <= 200 &&
+             data.botUsername is string && data.botUsername.size() <= 64 &&
+             data.enabled is bool &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStoreConfig(data) {
+      return data.deliveryZonesJson is string && data.deliveryZonesJson.size() <= 20000 &&
+             data.closedVendorIds is list && data.closedVendorIds.size() <= 500 &&
+             (data.closedVendorIds.size() == 0 || data.closedVendorIds[0] is string) &&
+             data.supportPhone is string && data.supportPhone.size() <= 40 &&
+             data.serviceFeePercent is int && data.serviceFeePercent >= 0 && data.serviceFeePercent <= 50 &&
+             data.minOrderDefault is int && data.minOrderDefault >= 0 && data.minOrderDefault <= 5000000 &&
+             data.pickupAddress is string && data.pickupAddress.size() <= 300 &&
+             data.pickupHours is string && data.pickupHours.size() <= 100 &&
+             data.pickupPhone is string && data.pickupPhone.size() <= 40 &&
+             data.pickupInstructions is string && data.pickupInstructions.size() <= 500 &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminConfig(data) {
+      return data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.email == data.email.lower() &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             isValidTimestamp(data.claimedAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.isPrimary is bool &&
+             isValidTimestamp(data.addedAt);
+    }
+
+    // --- Collection Rules ---
+
+    // Primary admin configuration: first verified Google account connected in Admin Panel
+    // claims it permanently; afterwards only an existing admin can update/transfer it.
+    match /admin_config/{configId} {
+      allow get: if configId == 'primary' && isSignedIn() && (
+        isAdmin() ||
+        !exists(/databases/$(database)/documents/admin_config/primary)
+      );
+      allow list: if false;
+
+      allow create: if configId == 'primary' &&
+                       !exists(/databases/$(database)/documents/admin_config/primary) &&
+                       hasVerifiedEmail() &&
+                       isValidAdminConfig(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().email == request.auth.token.email.lower() &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'claimedAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'claimedAt', 'updatedAt']);
+
+      allow update: if configId == 'primary' &&
+                       isAdmin() &&
+                       isValidAdminConfig(incoming()) &&
+                       incoming().claimedAt == existing().claimedAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'email', 'displayName', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Admins allowlist: own doc readable by owner; list/manage by admins;
+    // initial record can only be created atomically alongside /admin_config/primary.
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(uid) &&
+                       isValidAdminRecord(incoming()) &&
+                       incoming().uid == uid &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'isPrimary', 'addedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'isPrimary', 'addedAt']) && (
+                         isAdmin() ||
+                         (
+                           uid == request.auth.uid &&
+                           hasVerifiedEmail() &&
+                           incoming().email == request.auth.token.email.lower() &&
+                           !exists(/databases/$(database)/documents/admin_config/primary) &&
+                           existsAfter(/databases/$(database)/documents/admin_config/primary) &&
+                           getAfter(/databases/$(database)/documents/admin_config/primary).data.uid == request.auth.uid
+                         )
+                       );
+
+      allow update: if isValidId(uid) &&
+                       isAdmin() &&
+                       isValidAdminRecord(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().addedAt == existing().addedAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'isPrimary']);
+
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // User Profiles: strict owner/admin PII isolation; no self-assigned role/isAdmin
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'onboardingComplete', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'addressLabel', 'addressStreet', 'addressLat', 'addressLon', 'languageCode', 'favoriteIds', 'onboardingComplete', 'notificationsEnabled', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'addressLabel', 'addressStreet', 'addressLat', 'addressLon', 'languageCode', 'favoriteIds', 'onboardingComplete', 'notificationsEnabled', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'addressLabel', 'addressStreet', 'addressLat', 'addressLon', 'languageCode', 'favoriteIds', 'onboardingComplete', 'notificationsEnabled', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Restaurants catalog: signed-in read, admin-only write/delete
+    match /restaurants/{restaurantId} {
+      allow get: if isValidId(restaurantId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(restaurantId) &&
+                       isAdmin() &&
+                       isValidRestaurant(incoming()) &&
+                       incoming().keys().hasAll(['name', 'cuisine', 'categoryIds', 'rating', 'reviewCount', 'etaMin', 'etaMax', 'distanceKm', 'deliveryFee', 'freeDeliveryFrom', 'minOrder', 'open247', 'hasPickup', 'ultima', 'address', 'workingHours', 'imageKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'cuisine', 'categoryIds', 'rating', 'reviewCount', 'etaMin', 'etaMax', 'distanceKm', 'deliveryFee', 'freeDeliveryFrom', 'minOrder', 'discountPercent', 'promoBadgeAmount', 'promoBadgeCode', 'promoText', 'badgeText', 'open247', 'hasPickup', 'ultima', 'address', 'workingHours', 'imageKey', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(restaurantId) &&
+                       isValidRestaurant(incoming()) &&
+                       isAdmin() &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cuisine', 'categoryIds', 'rating', 'reviewCount', 'etaMin', 'etaMax', 'distanceKm', 'deliveryFee', 'freeDeliveryFrom', 'minOrder', 'discountPercent', 'promoBadgeAmount', 'promoBadgeCode', 'promoText', 'badgeText', 'open247', 'hasPickup', 'ultima', 'address', 'workingHours', 'imageKey', 'updatedAt']);
+
+      allow delete: if isValidId(restaurantId) && isAdmin();
+
+      // Menu dishes subcollection
+      match /dishes/{dishId} {
+        allow get: if isValidId(restaurantId) && isValidId(dishId) && isSignedIn();
+        allow list: if isSignedIn();
+
+        allow create: if isValidId(restaurantId) && isValidId(dishId) &&
+                         isAdmin() &&
+                         isValidDish(incoming()) &&
+                         incoming().restaurantId == restaurantId &&
+                         incoming().keys().hasAll(['restaurantId', 'category', 'name', 'description', 'price', 'weight', 'calories', 'imageKey', 'popular', 'likePercent', 'likeCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['restaurantId', 'category', 'name', 'description', 'price', 'oldPrice', 'weight', 'calories', 'imageKey', 'imageUrls', 'popular', 'likePercent', 'likeCount', 'createdAt', 'updatedAt']) &&
+                         exists(/databases/$(database)/documents/restaurants/$(restaurantId));
+
+        allow update: if isValidId(restaurantId) && isValidId(dishId) &&
+                         isValidDish(incoming()) &&
+                         isAdmin() &&
+                         incoming().restaurantId == existing().restaurantId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['category', 'name', 'description', 'price', 'oldPrice', 'weight', 'calories', 'imageKey', 'imageUrls', 'popular', 'likePercent', 'likeCount', 'updatedAt']);
+
+        allow delete: if isValidId(restaurantId) && isValidId(dishId) && isAdmin();
+      }
+    }
+
+    // Promo codes: signed-in read, admin-only write/delete
+    match /promos/{promoId} {
+      allow get: if isValidId(promoId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(promoId) &&
+                       isAdmin() &&
+                       isValidPromoCode(incoming()) &&
+                       incoming().keys().hasAll(['code', 'title', 'description', 'discountType', 'discountValue', 'minOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'title', 'description', 'discountType', 'discountValue', 'minOrder', 'active', 'showPopup', 'imageUrl', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(promoId) &&
+                       isValidPromoCode(incoming()) &&
+                       isAdmin() &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['code', 'title', 'description', 'discountType', 'discountValue', 'minOrder', 'active', 'showPopup', 'imageUrl', 'updatedAt']);
+
+      allow delete: if isValidId(promoId) && isAdmin();
+    }
+
+    // In-app broadcast notifications: signed-in read, admin-only create/delete
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(notifId) &&
+                       isAdmin() &&
+                       isValidBroadcastNotification(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'body', 'targetSegment', 'createdBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'promoCode', 'targetSegment', 'createdBy', 'createdAt']);
+
+      allow update: if false;
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
+    // Orders: owner or admin isolation; admin updates fulfillment stage
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isSignedIn() && (existing().userId == request.auth.uid || isAdmin()));
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(orderId) &&
+                       isSignedIn() &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().stage == 'CONFIRMED' &&
+                       incoming().active == true &&
+                       incoming().userRating == 0 &&
+                       incoming().keys().hasAll(['userId', 'userName', 'userPhone', 'restaurantId', 'restaurantName', 'imageKey', 'itemsSummary', 'itemsCount', 'totalAmount', 'addressLabel', 'paymentLabel', 'stage', 'userRating', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userName', 'userPhone', 'restaurantId', 'restaurantName', 'imageKey', 'itemsSummary', 'itemsCount', 'totalAmount', 'addressLabel', 'paymentLabel', 'stage', 'userRating', 'active', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'active', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().stage == 'DELIVERED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['userRating', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // App settings (Telegram bot token, etc.): strictly admin-only read/write
+    match /app_settings/{settingId} {
+      allow get, list: if isValidId(settingId) && isAdmin();
+
+      allow create, update: if isValidId(settingId) &&
+                               isAdmin() &&
+                               isValidBotConfig(incoming()) &&
+                               incoming().updatedBy == request.auth.uid &&
+                               incoming().keys().hasAll(['botToken', 'botUsername', 'enabled', 'updatedBy', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['botToken', 'botUsername', 'enabled', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Store config (non-secret delivery zones, closed vendors, pickup & support info):
+    // signed-in users read, admin-only write/delete
+    match /store_config/{configId} {
+      allow get, list: if isValidId(configId) && isSignedIn();
+
+      allow create, update: if isValidId(configId) &&
+                               isAdmin() &&
+                               isValidStoreConfig(incoming()) &&
+                               incoming().updatedBy == request.auth.uid &&
+                               incoming().keys().hasAll(['deliveryZonesJson', 'closedVendorIds', 'supportPhone', 'serviceFeePercent', 'minOrderDefault', 'pickupAddress', 'pickupHours', 'pickupPhone', 'pickupInstructions', 'updatedBy', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['deliveryZonesJson', 'closedVendorIds', 'supportPhone', 'serviceFeePercent', 'minOrderDefault', 'pickupAddress', 'pickupHours', 'pickupPhone', 'pickupInstructions', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // --- Serverless Telegram Verification Coordinator (Firebase-only, no external server) ---
+    function isValidTelegramCoordinator(data) {
+      return data.leaseOwnerId is string && data.leaseOwnerId.size() >= 1 && data.leaseOwnerId.size() <= 128 &&
+             data.leaseExpiresAtMs is int && data.leaseExpiresAtMs >= 0 &&
+             data.lastOffset is int && data.lastOffset >= 0 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isTelegramCoordinatorLeader() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/telegram_verify/coordinator) &&
+             get(/databases/$(database)/documents/telegram_verify/coordinator).data.leaseOwnerId == request.auth.uid;
+    }
+
+    function isValidTelegramVerifySession(data) {
+      return data.sessionCode is string && data.sessionCode.size() >= 5 && data.sessionCode.size() <= 40 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.phoneHash is string && data.phoneHash.size() == 64 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 8 &&
+             data.status in ['waiting', 'started', 'mismatch', 'verified', 'expired', 'cancelled'] &&
+             data.botStarted is bool &&
+             data.boundChatId is int && data.boundChatId >= 0 &&
+             data.telegramUserName is string && data.telegramUserName.size() <= 80 &&
+             data.mismatchWarning is string && data.mismatchWarning.size() <= 280 &&
+             data.expiresAtMs is int && data.expiresAtMs >= 0 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Single leader lease + persistent Telegram getUpdates offset (no token or PII stored)
+    match /telegram_verify/{docId} {
+      allow get: if docId == 'coordinator' && isSignedIn();
+      allow list: if false;
+
+      allow create: if docId == 'coordinator' &&
+                       isSignedIn() &&
+                       isValidTelegramCoordinator(incoming()) &&
+                       incoming().leaseOwnerId == request.auth.uid &&
+                       incoming().keys().hasAll(['leaseOwnerId', 'leaseExpiresAtMs', 'lastOffset', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['leaseOwnerId', 'leaseExpiresAtMs', 'lastOffset', 'updatedAt']);
+
+      allow update: if docId == 'coordinator' &&
+                       isSignedIn() &&
+                       isValidTelegramCoordinator(incoming()) &&
+                       incoming().leaseOwnerId == request.auth.uid &&
+                       incoming().lastOffset >= existing().lastOffset &&
+                       (existing().leaseOwnerId == request.auth.uid ||
+                        existing().leaseExpiresAtMs <= request.time.toMillis()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['leaseOwnerId', 'leaseExpiresAtMs', 'lastOffset', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Short-lived verification sessions keyed by random session code; stores SHA-256 phoneHash (no raw phone PII)
+    match /telegram_verify_sessions/{sessionCode} {
+      allow get, list: if isValidId(sessionCode) && isSignedIn();
+
+      allow create: if isValidId(sessionCode) &&
+                       isSignedIn() &&
+                       isValidTelegramVerifySession(incoming()) &&
+                       incoming().sessionCode == sessionCode &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'waiting' &&
+                       incoming().keys().hasAll(['sessionCode', 'userId', 'phoneHash', 'language', 'status', 'botStarted', 'boundChatId', 'telegramUserName', 'mismatchWarning', 'expiresAtMs', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sessionCode', 'userId', 'phoneHash', 'language', 'status', 'botStarted', 'boundChatId', 'telegramUserName', 'mismatchWarning', 'expiresAtMs', 'updatedAt']);
+
+      allow update: if isValidId(sessionCode) &&
+                       isSignedIn() &&
+                       isValidTelegramVerifySession(incoming()) &&
+                       incoming().sessionCode == existing().sessionCode &&
+                       incoming().userId == existing().userId &&
+                       (existing().userId == request.auth.uid || isTelegramCoordinatorLeader()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'botStarted', 'boundChatId', 'telegramUserName', 'mismatchWarning', 'updatedAt']);
+
+      allow delete: if isValidId(sessionCode) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}
